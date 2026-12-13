@@ -337,7 +337,8 @@ void InitSettings(void)
 	if (settings->saturation != 0)
 		settings->saturation = 0;
 	settings_applying = 1;
-	SetVolume(GetVolume());
+	/* Volume is owned by zlyme-audio. Starting a client must not
+	 * write the shared step back over that level. */
 	SetBrightness(GetBrightness());
 	settings_applying = 0;
 	/* Identity TV props. Opening DRM here raced SDL KMS. */
@@ -389,15 +390,49 @@ int GetVolume(void)
 void SetRawVolume(int val)
 {
 	char cmd[128];
+	int rc;
 
 	if (val < 0)
 		val = 0;
 	if (val > 100)
 		val = 100;
-	/* PipeWire is the playback level. zlyme-jackd still owns the mux. */
-	snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume %i >/dev/null 2>&1", val);
-	if (system(cmd) != 0)
-		fprintf(stderr, "zlyme-audio setSystemVolume %d failed\n", val);
+	/* PipeWire is the playback level. zlyme-jackd still owns the mux.
+	 * Zero is the sleep mute, which must keep the previous level. */
+	if (val == 0)
+		snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume mute >/dev/null 2>&1");
+	else
+		snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume %i >/dev/null 2>&1", val);
+	rc = system(cmd);
+	if (rc != 0)
+		fprintf(stderr, "zlyme-audio setSystemVolume failed (%d)\n", rc);
+}
+
+/* Display the OS-owned percent in the shared step. Does not write it back. */
+void PresentVolume(int percent)
+{
+	int step;
+
+	if (!settings)
+		return;
+	if (percent < 0)
+		percent = 0;
+	if (percent > 100)
+		percent = 100;
+	step = (percent + 2) / 5;
+	if (step > 20)
+		step = 20;
+	if (settings->jack)
+		settings->headphones = step;
+	else
+		settings->speaker = step;
+}
+
+void ZLYME_restoreVolume(void)
+{
+	int rc = system("zlyme-audio setSystemVolume unmute >/dev/null 2>&1");
+
+	if (rc != 0)
+		fprintf(stderr, "zlyme-audio unmute failed (%d)\n", rc);
 }
 
 void SetVolume(int value)
@@ -422,7 +457,6 @@ int GetJack(void)
 void SetJack(int value)
 {
 	settings->jack = value;
-	SetVolume(GetVolume());
 }
 
 int GetHDMI(void)
@@ -557,7 +591,6 @@ void SetAudioSink(int value)
 	snprintf(cmd, sizeof(cmd), "zlyme-audio set %s >/dev/null 2>&1", sink);
 	if (system(cmd) != 0)
 		fprintf(stderr, "zlyme-audio set %s failed\n", sink);
-	SetVolume(GetVolume());
 }
 
 int GetMutedBrightness(void) { return 0; }

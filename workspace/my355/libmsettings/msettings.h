@@ -36,6 +36,8 @@ void SetContrast(int value); // -4-5
 void SetSaturation(int value); // -5-5
 void SetExposure(int value); // -4-5
 void SetVolume(int value); // 0-20
+void PresentVolume(int percent); // 0-100, display only
+void ZLYME_restoreVolume(void);
 
 int GetJack(void);
 void SetJack(int value); // 0-1

@@ -4593,7 +4593,11 @@ static void PWR_exitSleep(void)
 		}
 		PLAT_enableBacklight(1);
 		SND_overrideMute(1);
+#ifdef ZLYME_VOLUME_OWNER
+		ZLYME_restoreVolume();
+#else
 		SetVolume(GetVolume());
+#endif
 	}
 	// reinitialize audio after sleep otherwise it doesnt come back on sometimes
 	LOG_info("Reinitialize audio after sleep\n");
