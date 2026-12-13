@@ -387,7 +387,7 @@ int GetVolume(void)
 	return settings->jack ? settings->headphones : settings->speaker;
 }
 
-void SetRawVolume(int val)
+int SetRawVolume(int val)
 {
 	char cmd[128];
 	int rc;
@@ -396,15 +396,21 @@ void SetRawVolume(int val)
 		val = 0;
 	if (val > 100)
 		val = 100;
-	/* PipeWire is the playback level. zlyme-jackd still owns the mux.
-	 * Zero is the sleep mute, which must keep the previous level. */
-	if (val == 0)
-		snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume mute >/dev/null 2>&1");
-	else
-		snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume %i >/dev/null 2>&1", val);
+	/* PipeWire is the playback level. zlyme-jackd still owns the mux. */
+	snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume %i >/dev/null 2>&1", val);
 	rc = system(cmd);
 	if (rc != 0)
-		fprintf(stderr, "zlyme-audio setSystemVolume failed (%d)\n", rc);
+		fprintf(stderr, "zlyme-audio setSystemVolume %d failed (%d)\n", val, rc);
+	return rc == 0 ? 0 : -1;
+}
+
+/* Sleep silences the graph without storing a new level. */
+void ZLYME_silence(void)
+{
+	int rc = system("zlyme-audio hold 0 >/dev/null 2>&1");
+
+	if (rc != 0)
+		fprintf(stderr, "zlyme-audio hold 0 failed (%d)\n", rc);
 }
 
 /* Display the OS-owned percent in the shared step. Does not write it back. */
@@ -429,23 +435,34 @@ void PresentVolume(int percent)
 
 void ZLYME_restoreVolume(void)
 {
-	int rc = system("zlyme-audio setSystemVolume unmute >/dev/null 2>&1");
+	int rc = system("zlyme-audio reapply >/dev/null 2>&1");
 
 	if (rc != 0)
-		fprintf(stderr, "zlyme-audio unmute failed (%d)\n", rc);
+		fprintf(stderr, "zlyme-audio reapply failed (%d)\n", rc);
 }
 
 void SetVolume(int value)
 {
+	int prev_hp;
+	int prev_sp;
+
+	if (!settings)
+		return;
 	if (value < 0)
 		value = 0;
 	if (value > 20)
 		value = 20;
+	prev_hp = settings->headphones;
+	prev_sp = settings->speaker;
 	if (settings->jack)
 		settings->headphones = value;
 	else
 		settings->speaker = value;
-	SetRawVolume(value * 5);
+	if (SetRawVolume(value * 5) != 0) {
+		settings->headphones = prev_hp;
+		settings->speaker = prev_sp;
+		return;
+	}
 	SaveSettings();
 }
 

@@ -28,7 +28,7 @@ void SetRawColortemp(int value); // 0-255
 void SetRawContrast(int value); // 0-100
 void SetRawSaturation(int value); // 0-100
 void SetRawExposure(int value); // 0-100
-void SetRawVolume(int value); // 0-100
+int SetRawVolume(int value); // 0-100, 0 on success
 
 void SetBrightness(int value); // 0-10
 void SetColortemp(int value); // 0-40
@@ -38,6 +38,7 @@ void SetExposure(int value); // -4-5
 void SetVolume(int value); // 0-20
 void PresentVolume(int percent); // 0-100, display only
 void ZLYME_restoreVolume(void);
+void ZLYME_silence(void);
 
 int GetJack(void);
 void SetJack(int value); // 0-1

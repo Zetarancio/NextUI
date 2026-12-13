@@ -4552,7 +4552,11 @@ static void PWR_enterSleep(void)
 	}
 	else
 	{
+#ifdef ZLYME_VOLUME_OWNER
+		ZLYME_silence();
+#else
 		SetRawVolume(MUTE_VOLUME_RAW);
+#endif
 		if (CFG_getHaptics())
 		{
 			VIB_singlePulse(VIB_sleepStrength, VIB_sleepDuration_ms);
