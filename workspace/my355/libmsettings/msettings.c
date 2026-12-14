@@ -371,14 +371,24 @@ void SetRawBrightness(int val)
 
 void SetBrightness(int value)
 {
-	static const int raw[11] = { 8, 16, 32, 48, 64, 96, 128, 160, 192, 224, 255 };
+	char cmd[80];
+	int rc;
 
+	if (!settings)
+		return;
 	if (value < 0)
 		value = 0;
 	if (value > 10)
 		value = 10;
+	/* One panel writer. HDMI is decided by that command from the
+	 * connector state, not from a second copy of the step. */
+	snprintf(cmd, sizeof(cmd), "zlyme-brightness set %d >/dev/null 2>&1", value);
+	rc = system(cmd);
+	if (rc != 0) {
+		fprintf(stderr, "zlyme-brightness set %d failed (%d)\n", value, rc);
+		return;
+	}
 	settings->brightness = value;
-	SetRawBrightness(raw[value]);
 	SaveSettings();
 }
 
