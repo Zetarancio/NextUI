@@ -300,6 +300,7 @@ static void SaveSettings(void)
 void InitSettings(void)
 {
 	char *home = getenv("USERDATA_PATH");
+	int loaded_settings = 0;
 
 	snprintf(SettingsPath, sizeof(SettingsPath), "%s/msettings.bin",
 		 home && home[0] ? home : "/tmp");
@@ -321,7 +322,9 @@ void InitSettings(void)
 		} else if (is_host) {
 			int fd = open(SettingsPath, O_RDONLY);
 			if (fd >= 0) {
-				if (read(fd, settings, shm_size) != shm_size)
+				if (read(fd, settings, shm_size) == shm_size)
+					loaded_settings = 1;
+				else
 					memcpy(settings, &DefaultSettings, shm_size);
 				close(fd);
 			} else {
@@ -341,23 +344,35 @@ void InitSettings(void)
 	 * client displays those values and does not write an old step
 	 * back over them. */
 	{
-		FILE *p = popen("zlyme-brightness get", "r");
-		int step = -1;
+		char cmd[80];
 
-		if (p) {
-			if (fscanf(p, "%d", &step) != 1)
-				step = -1;
-			pclose(p);
-		}
-		if (step >= 0 && step <= 10) {
-			char cmd[80];
+		if (system("zlyme-brightness has >/dev/null 2>&1") == 0) {
+			FILE *p = popen("zlyme-brightness get", "r");
+			int step = -1;
 
-			settings->brightness = step;
-			/* Apply the saved step. get does not touch the panel. */
+			if (p) {
+				if (fscanf(p, "%d", &step) != 1)
+					step = -1;
+				pclose(p);
+			}
+			if (step >= 0 && step <= 10)
+				settings->brightness = step;
+			if (system("zlyme-brightness apply >/dev/null 2>&1") != 0)
+				fprintf(stderr, "zlyme-brightness apply failed\n");
+		} else if (loaded_settings && settings->brightness >= 0 &&
+			   settings->brightness <= 10) {
+			/* One seed from a settings file that was actually read.
+			 * A later native step is already in the OS file, so this
+			 * branch does not run again. */
 			snprintf(cmd, sizeof(cmd),
-				 "zlyme-brightness set %d >/dev/null 2>&1", step);
+				 "zlyme-brightness set %d >/dev/null 2>&1",
+				 settings->brightness);
 			if (system(cmd) != 0)
-				fprintf(stderr, "zlyme-brightness set %d failed\n", step);
+				fprintf(stderr, "zlyme-brightness set failed\n");
+		} else {
+			settings->brightness = 5;
+			if (system("zlyme-brightness apply >/dev/null 2>&1") != 0)
+				fprintf(stderr, "zlyme-brightness apply failed\n");
 		}
 	}
 	{
