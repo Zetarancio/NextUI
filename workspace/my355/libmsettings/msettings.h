@@ -38,6 +38,8 @@ void SetExposure(int value); // -4-5
 void SetVolume(int value); // 0-20
 void PresentVolume(int percent); // 0-100, display only
 int ZLYME_adjustVolume(int steps); // relative steps, OS-owned percent
+int ZLYME_adjustBrightness(int steps); // relative steps, OS-owned step
+void ZLYME_presentBrightness(void); // display the OS step, do not write it
 void ZLYME_restoreVolume(void);
 void ZLYME_silence(void);
 

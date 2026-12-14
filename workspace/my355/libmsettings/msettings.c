@@ -359,8 +359,8 @@ void InitSettings(void)
 				settings->brightness = step;
 			if (system("zlyme-brightness apply >/dev/null 2>&1") != 0)
 				fprintf(stderr, "zlyme-brightness apply failed\n");
-		} else if (loaded_settings && settings->brightness >= 0 &&
-			   settings->brightness <= 10) {
+		} else if (loaded_settings && settings->version == SETTINGS_VERSION &&
+			   settings->brightness >= 0 && settings->brightness <= 10) {
 			/* One seed from a settings file that was actually read.
 			 * A later native step is already in the OS file, so this
 			 * branch does not run again. */
@@ -411,9 +411,51 @@ int GetBrightness(void)
 
 void SetRawBrightness(int val)
 {
+	/* A raw write is a temporary panel value. It does not change the
+	 * saved step. Sleep and wake use zlyme-brightness blank and unblank. */
 	if (settings->hdmi)
 		return;
 	putInt(BRIGHTNESS_PATH, val);
+}
+
+void ZLYME_presentBrightness(void)
+{
+	FILE *p;
+	int step = -1;
+
+	if (!settings)
+		return;
+	p = popen("zlyme-brightness get", "r");
+	if (!p)
+		return;
+	if (fscanf(p, "%d", &step) != 1)
+		step = -1;
+	pclose(p);
+	if (step >= 0 && step <= 10)
+		settings->brightness = step;
+}
+
+int ZLYME_adjustBrightness(int steps)
+{
+	char cmd[96];
+	FILE *p;
+	int step = -1;
+	int rc;
+
+	if (!settings || steps == 0)
+		return -1;
+	snprintf(cmd, sizeof(cmd), "zlyme-brightness adjust %+d", steps);
+	p = popen(cmd, "r");
+	if (!p)
+		return -1;
+	if (fscanf(p, "%d", &step) != 1)
+		step = -1;
+	rc = pclose(p);
+	if (rc != 0 || step < 0 || step > 10)
+		return -1;
+	settings->brightness = step;
+	SaveSettings();
+	return 0;
 }
 
 void SetBrightness(int value)

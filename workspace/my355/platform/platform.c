@@ -593,11 +593,14 @@ void PLAT_getBatteryStatusFine(int* is_charging, int* charge)
 void PLAT_enableBacklight(int enable) {
 	if (enable) {
 		putInt(BLANK_PATH, FB_BLANK_UNBLANK); // wake
-		SetBrightness(GetBrightness());
+		if (system("zlyme-brightness unblank >/dev/null 2>&1") != 0)
+			fprintf(stderr, "zlyme-brightness unblank failed\n");
+		ZLYME_presentBrightness();
 	}
 	else {
 		putInt(BLANK_PATH, FB_BLANK_POWERDOWN); // sleep
-		SetRawBrightness(0);
+		if (system("zlyme-brightness blank >/dev/null 2>&1") != 0)
+			fprintf(stderr, "zlyme-brightness blank failed\n");
 	}
 }
 

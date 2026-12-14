@@ -4389,11 +4389,18 @@ void PWR_update(int *_dirty, int *_show_setting, PWR_callback_t before_sleep, PW
 		int minus = PAD_justRepeated(BTN_MOD_MINUS);
 		if (PAD_isPressed(BTN_MOD_BRIGHTNESS))
 		{
+#ifdef ZLYME_VOLUME_OWNER
+			if (plus)
+				ZLYME_adjustBrightness(1);
+			else if (minus)
+				ZLYME_adjustBrightness(-1);
+#else
 			int v = GetBrightness();
 			if (plus && v < BRIGHTNESS_MAX)
 				SetBrightness(v + 1);
 			else if (minus && v > BRIGHTNESS_MIN)
 				SetBrightness(v - 1);
+#endif
 			show_setting = 1;
 			setting_shown_at = now;
 		}
@@ -4595,6 +4602,11 @@ static void PWR_exitSleep(void)
 	if (GetHDMI())
 	{
 		PLAT_enableBacklight(1);
+#ifdef ZLYME_VOLUME_OWNER
+		/* A hold from before sleep is cleared even if HDMI is the
+		 * output now. HDMI sleep itself does not create a hold. */
+		ZLYME_restoreVolume();
+#endif
 	}
 	else
 	{
