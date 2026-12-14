@@ -349,8 +349,16 @@ void InitSettings(void)
 				step = -1;
 			pclose(p);
 		}
-		if (step >= 0 && step <= 10)
+		if (step >= 0 && step <= 10) {
+			char cmd[80];
+
 			settings->brightness = step;
+			/* Apply the saved step. get does not touch the panel. */
+			snprintf(cmd, sizeof(cmd),
+				 "zlyme-brightness set %d >/dev/null 2>&1", step);
+			if (system(cmd) != 0)
+				fprintf(stderr, "zlyme-brightness set %d failed\n", step);
+		}
 	}
 	{
 		FILE *p = popen("zlyme-audio getSystemVolume", "r");
