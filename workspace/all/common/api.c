@@ -4399,11 +4399,18 @@ void PWR_update(int *_dirty, int *_show_setting, PWR_callback_t before_sleep, PW
 		}
 		else
 		{
+#ifdef ZLYME_VOLUME_OWNER
+			if (plus)
+				ZLYME_adjustVolume(1);
+			else if (minus)
+				ZLYME_adjustVolume(-1);
+#else
 			int v = GetVolume();
 			if (plus && v < VOLUME_MAX)
 				SetVolume(v + 1);
 			else if (minus && v > VOLUME_MIN)
 				SetVolume(v - 1);
+#endif
 			show_setting = 2;
 			setting_shown_at = now;
 		}

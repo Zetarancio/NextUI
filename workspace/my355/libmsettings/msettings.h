@@ -37,6 +37,7 @@ void SetSaturation(int value); // -5-5
 void SetExposure(int value); // -4-5
 void SetVolume(int value); // 0-20
 void PresentVolume(int percent); // 0-100, display only
+int ZLYME_adjustVolume(int steps); // relative steps, OS-owned percent
 void ZLYME_restoreVolume(void);
 void ZLYME_silence(void);
 

@@ -337,9 +337,33 @@ void InitSettings(void)
 	if (settings->saturation != 0)
 		settings->saturation = 0;
 	settings_applying = 1;
-	/* Volume is owned by zlyme-audio. Starting a client must not
-	 * write the shared step back over that level. */
-	SetBrightness(GetBrightness());
+	/* Volume and brightness are owned by the OS commands. A new
+	 * client displays those values and does not write an old step
+	 * back over them. */
+	{
+		FILE *p = popen("zlyme-brightness get", "r");
+		int step = -1;
+
+		if (p) {
+			if (fscanf(p, "%d", &step) != 1)
+				step = -1;
+			pclose(p);
+		}
+		if (step >= 0 && step <= 10)
+			settings->brightness = step;
+	}
+	{
+		FILE *p = popen("zlyme-audio getSystemVolume", "r");
+		int pct = -1;
+
+		if (p) {
+			if (fscanf(p, "%d", &pct) != 1)
+				pct = -1;
+			pclose(p);
+		}
+		if (pct >= 0)
+			PresentVolume(pct);
+	}
 	settings_applying = 0;
 	/* Identity TV props. Opening DRM here raced SDL KMS. */
 }
@@ -445,10 +469,43 @@ void PresentVolume(int percent)
 
 void ZLYME_restoreVolume(void)
 {
-	int rc = system("zlyme-audio reapply >/dev/null 2>&1");
+	FILE *p = popen("zlyme-audio reapply", "r");
+	int pct = -1;
+	int rc;
 
+	if (!p) {
+		fprintf(stderr, "zlyme-audio reapply failed\n");
+		return;
+	}
+	if (fscanf(p, "%d", &pct) != 1)
+		pct = -1;
+	rc = pclose(p);
 	if (rc != 0)
 		fprintf(stderr, "zlyme-audio reapply failed (%d)\n", rc);
+	else if (pct >= 0)
+		PresentVolume(pct);
+}
+
+int ZLYME_adjustVolume(int steps)
+{
+	char cmd[96];
+	FILE *p;
+	int pct = -1;
+	int rc;
+
+	if (!settings || steps == 0)
+		return -1;
+	snprintf(cmd, sizeof(cmd), "zlyme-audio setSystemVolume %+d", steps * 5);
+	p = popen(cmd, "r");
+	if (!p)
+		return -1;
+	if (fscanf(p, "%d", &pct) != 1)
+		pct = -1;
+	rc = pclose(p);
+	if (rc != 0 || pct < 0)
+		return -1;
+	PresentVolume(pct);
+	return 0;
 }
 
 void SetVolume(int value)
